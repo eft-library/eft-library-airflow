@@ -31,7 +31,6 @@ from custom_module.item_task_func import (
     v3_protection_items_row,
     v3_consumable_items_and_effects,
     v3_usage_items_row,
-    get_efficiency,
 )
 
 default_args = {
@@ -134,20 +133,6 @@ with DAG(
         item_en_dict = fetched_items_by_id(item_paths)
         item_ids = set(item_en_dict)
 
-        # ammo_efficiency
-        ammo_efficiency_rows = []
-        for iid in item_ids:
-            item = item_en_dict[iid]
-            props = item.get("properties")
-            if not isinstance(props, dict):
-                continue
-            # ammo_items에 들어가는 아이템만 처리
-            if not ("damage" in props or "penetrationPower" in props):
-                continue
-            eff = get_efficiency(item.get("name"))
-            if eff and len(eff) == 6:
-                ammo_efficiency_rows.append((iid, *eff))
-
         # weapon_items
         weapon_rows = [
             v3_weapon_items_row(item_en_dict[iid])
@@ -191,7 +176,6 @@ with DAG(
         return write_json(
             item_run_directory() / "equipment_rows.json",
             {
-                "ammo_efficiency": ammo_efficiency_rows,
                 "weapon_items": weapon_rows,
                 "weapon_allowed_ammo": allowed_ammo_rows,
                 "ammo_items": ammo_rows,
@@ -269,11 +253,10 @@ with DAG(
                 rows["items"], existing_normalized_names_by_id
             )
 
-            # 하위 테이블 전체 비우기 (items 제외)
+            # DAG에서 다시 적재할 하위 테이블 비우기
             cur.execute(sql_queries.TRUNCATE_ITEM_PENALTIES)
             execute_values(cur, sql_queries.INSERT_ITEMS, item_rows)
             for query, table in (
-                (sql_queries.INSERT_AMMO_EFFICIENCY, "ammo_efficiency"),
                 (sql_queries.INSERT_ITEM_PENALTIES, "item_penalties"),
                 (sql_queries.INSERT_WEAPON_ITEMS, "weapon_items"),
                 (sql_queries.INSERT_WEAPON_ALLOWED_AMMO, "weapon_allowed_ammo"),

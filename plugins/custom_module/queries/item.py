@@ -17,8 +17,7 @@ TRUNCATE_ITEM_PENALTIES = """
                     consumable_items,
                     consumable_cures,
                     consumable_stim_effects,
-                    usage_items,
-                    ammo_efficiency
+                    usage_items
                 restart identity cascade;
             """
 
@@ -40,20 +39,6 @@ INSERT_ITEMS = """
                     image=excluded.image,
                     update_time=now()
                 """
-
-
-INSERT_AMMO_EFFICIENCY = """
-                    insert into ammo_efficiency (
-                        ammo_item_id, value_1, value_2, value_3, value_4, value_5, value_6
-                    ) values %s
-                    on conflict (ammo_item_id) do update set
-                        value_1=excluded.value_1,
-                        value_2=excluded.value_2,
-                        value_3=excluded.value_3,
-                        value_4=excluded.value_4,
-                        value_5=excluded.value_5,
-                        value_6=excluded.value_6
-                    """
 
 
 INSERT_ITEM_PENALTIES = """

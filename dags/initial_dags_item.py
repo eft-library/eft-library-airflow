@@ -27,7 +27,6 @@ from custom_module.item_task_func import (
     v3_protection_items_row,
     v3_consumable_items_and_effects,
     v3_usage_items_row,
-    get_efficiency,
 )
 
 default_args = {
@@ -82,19 +81,6 @@ with DAG(
 
         item_ids = set(item_en_dict) & set(item_ko_dict) & set(item_ja_dict)
 
-        # ammo_efficiency
-        ammo_efficiency_rows = []
-        for iid in item_ids:
-            item = item_en_dict[iid]
-            props = item.get("properties")
-            if not isinstance(props, dict):
-                continue
-            # ammo_items에 들어가는 아이템만 처리
-            if not ("damage" in props or "penetrationPower" in props):
-                continue
-            eff = get_efficiency(item.get("name"))
-            if eff and len(eff) == 6:
-                ammo_efficiency_rows.append((iid, *eff))
         # items
         item_rows = [
             v3_item_row_process(item_en_dict[iid], item_ko_dict[iid], item_ja_dict[iid])
@@ -187,7 +173,7 @@ with DAG(
                 item_rows, existing_normalized_names_by_id
             )
 
-            # 하위 테이블 전체 비우기 (items 제외)
+            # DAG에서 다시 적재할 하위 테이블 비우기
             cur.execute(sql_queries.TRUNCATE_ITEM_PENALTIES)
             # items
             execute_values(
@@ -195,14 +181,6 @@ with DAG(
                 sql_queries.INITIAL_INSERT_ITEMS,
                 item_rows,
             )
-
-            # ammo_efficiency
-            if ammo_efficiency_rows:
-                execute_values(
-                    cur,
-                    sql_queries.INSERT_AMMO_EFFICIENCY,
-                    ammo_efficiency_rows,
-                )
 
             # item_penalties
             if penalties_rows:
