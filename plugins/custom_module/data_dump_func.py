@@ -116,7 +116,6 @@ def dump_script(file_path: str = None):
 
     return f"""
         pg_dump -h 172.30.1.100 -p 13245 -U tkl \\
-        --inserts \\
         {table_args} \\
         platform_db \\
         > "{file_path}"
