@@ -109,20 +109,16 @@ def dump_script(file_path: str = None):
     postgresql dump 뜨고 결과 넘기기
     """
     if file_path is None:
-        file_path = f"/opt/airflow/latest_data/{get_today()}_backup.sql"
+        file_path = f"/opt/airflow/latest_data/{get_today()}_backup.dump"
     table_args = " \\\n        ".join(
         f"-t public.{table_name}" for table_name in DATA_DUMP_TABLES
     )
 
     return f"""
         pg_dump -h 172.30.1.100 -p 13245 -U tkl \\
+        --format=custom --file="{file_path}" \\
         {table_args} \\
-        platform_db \\
-        > "{file_path}"
-
-        exit_code=$?
-        echo $exit_code
-        exit $exit_code
+        platform_db
     """
 
 
@@ -132,10 +128,3 @@ def remove_old_file_script():
     """
 
     return "find /opt/airflow/latest_data -type f -mtime +2 -delete"
-
-
-def compress_backup_script(file_path: str):
-    """
-    백업된 .sql 파일을 gzip으로 압축
-    """
-    return f'gzip -f "{file_path}"'
