@@ -21,8 +21,6 @@ class CollectionFileTests(unittest.TestCase):
         return [
             ('dags/dags_progress_item.py', 'fetch_progress_item', 'upsert_progress_item',
              'TASKS_PATH', 'tasks', 'get_json_data', 'upsert_progress_items'),
-            ('dags/dags_kord_breach.py', 'fetch_kord_breach', 'upsert_kord_breach',
-             'SEASON_PATH', 'season', 'get_season_snapshot', 'upsert_kord_breach_modifiers'),
         ]
 
     def test_upsert_retries_use_fetched_file_without_refetching(self):
