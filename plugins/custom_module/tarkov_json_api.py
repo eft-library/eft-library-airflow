@@ -49,19 +49,6 @@ def get_json_data(endpoint, lang="en", game_mode="regular"):
     return data
 
 
-def get_prestige_data(languages=("en", "ko", "ja"), *, game_mode="regular"):
-    """Return raw and localized prestige data without refetching the tasks payload."""
-    raw_prestige = _request_json(f"{game_mode}/tasks")["data"].get("prestige") or []
-    result = {"raw": copy.deepcopy(raw_prestige)}
-    for lang in languages:
-        translations = _request_json(f"{game_mode}/tasks_{lang}").get("data", {})
-        result[lang] = _translate(
-            copy.deepcopy(raw_prestige),
-            translations,
-        )
-    return result
-
-
 def get_maps(lang="en"):
     return list(get_json_data("maps", lang)["maps"].values())
 

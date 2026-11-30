@@ -1,26 +1,6 @@
 """SQL for prestige. Execution and transactions belong to the caller."""
 
 
-INSERT_PRESTIGE_LEVELS = """
-            insert into prestige_levels (
-                id, prestige_level, name_key, name_en, name_ko, name_ja,
-                icon_link, image_link, is_use, sort_order, game_mode
-            ) values %s
-            on conflict (id) do update set
-                prestige_level = excluded.prestige_level,
-                name_key = excluded.name_key,
-                name_en = excluded.name_en,
-                name_ko = excluded.name_ko,
-                name_ja = excluded.name_ja,
-                icon_link = excluded.icon_link,
-                image_link = excluded.image_link,
-                is_use = excluded.is_use,
-                sort_order = excluded.sort_order,
-                game_mode = excluded.game_mode,
-                update_time = now()
-        """
-
-
 INSERT_PRESTIGE_CONDITIONS = """
             insert into prestige_conditions (
                 id, prestige_id, condition_type, description_key,

@@ -9,17 +9,46 @@ from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.providers.standard.operators.python import PythonOperator
 from psycopg2.extras import Json, execute_values
 
-from custom_module.tarkov_json_api import get_prestige_data
+from custom_module.tarkov_json_api import _request_json, _translate
 
 
 POSTGRES_CONN_ID = "platform_db"
 PRESTIGE_SOURCE_MODES = {"pvp": "regular", "pve": "pve"}
+
+# Keep the mode-aware insert with the DAG so it ships with the row format.
+INSERT_PRESTIGE_LEVELS = """
+            insert into prestige_levels (
+                id, prestige_level, name_key, name_en, name_ko, name_ja,
+                icon_link, image_link, is_use, sort_order, game_mode
+            ) values %s
+            on conflict (id) do update set
+                prestige_level = excluded.prestige_level,
+                name_key = excluded.name_key,
+                name_en = excluded.name_en,
+                name_ko = excluded.name_ko,
+                name_ja = excluded.name_ja,
+                icon_link = excluded.icon_link,
+                image_link = excluded.image_link,
+                is_use = excluded.is_use,
+                sort_order = excluded.sort_order,
+                game_mode = excluded.game_mode,
+                update_time = now()
+        """
 
 default_args = {
     "owner": "airflow",
     "retries": 1,
     "retry_delay": pendulum.duration(minutes=5),
 }
+
+
+def _fetch_prestige_data(source_mode):
+    raw_levels = _request_json(f"{source_mode}/tasks")["data"].get("prestige") or []
+    payload = {"raw": raw_levels}
+    for lang in ("en", "ko", "ja"):
+        translations = _request_json(f"{source_mode}/tasks_{lang}").get("data", {})
+        payload[lang] = _translate(raw_levels, translations)
+    return payload
 
 
 def _localized_value(raw_value, localized_value):
@@ -297,12 +326,12 @@ def _build_prestige_rows(payload, game_mode):
 def sync_prestige(postgres_conn_id=POSTGRES_CONN_ID):
     rows_by_mode = {
         game_mode: _build_prestige_rows(
-            get_prestige_data(game_mode=source_mode), game_mode
+            _fetch_prestige_data(source_mode), game_mode
         )
         for game_mode, source_mode in PRESTIGE_SOURCE_MODES.items()
     }
     sql_by_table = {
-        "prestige_levels": sql_queries.INSERT_PRESTIGE_LEVELS,
+        "prestige_levels": INSERT_PRESTIGE_LEVELS,
         "prestige_conditions": sql_queries.INSERT_PRESTIGE_CONDITIONS,
         "prestige_condition_items": sql_queries.INSERT_PRESTIGE_CONDITION_ITEMS,
         "prestige_condition_statuses": sql_queries.INSERT_PRESTIGE_CONDITION_STATUSES,
