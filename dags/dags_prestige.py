@@ -13,6 +13,7 @@ from custom_module.tarkov_json_api import get_prestige_data
 
 
 POSTGRES_CONN_ID = "platform_db"
+PRESTIGE_SOURCE_MODES = {"pvp": "regular", "pve": "pve"}
 
 default_args = {
     "owner": "airflow",
@@ -39,11 +40,10 @@ def _deduplicate(rows, key_indexes):
     return list(deduplicated.values())
 
 
-def sync_prestige(postgres_conn_id=POSTGRES_CONN_ID):
-    payload = get_prestige_data()
+def _build_prestige_rows(payload, game_mode):
     raw_levels = payload["raw"]
     if not raw_levels:
-        raise ValueError("Empty prestige data from json.tarkov.dev/regular/tasks")
+        raise ValueError(f"Empty prestige data for {game_mode}")
 
     localized_levels = {
         lang: _by_id(payload[lang]) for lang in ("en", "ko", "ja")
@@ -81,6 +81,7 @@ def sync_prestige(postgres_conn_id=POSTGRES_CONN_ID):
                 raw_level.get("imageLink"),
                 True,
                 level_sort_order,
+                game_mode,
             )
         )
 
@@ -271,7 +272,7 @@ def sync_prestige(postgres_conn_id=POSTGRES_CONN_ID):
                         (setting_id, filter_type, value_id, filter_sort_order)
                     )
 
-    row_groups = {
+    return {
         "prestige_levels": _deduplicate(level_rows, (0,)),
         "prestige_conditions": _deduplicate(condition_rows, (0,)),
         "prestige_condition_items": _deduplicate(condition_item_rows, (0, 1)),
@@ -292,6 +293,14 @@ def sync_prestige(postgres_conn_id=POSTGRES_CONN_ID):
         ),
     }
 
+
+def sync_prestige(postgres_conn_id=POSTGRES_CONN_ID):
+    rows_by_mode = {
+        game_mode: _build_prestige_rows(
+            get_prestige_data(game_mode=source_mode), game_mode
+        )
+        for game_mode, source_mode in PRESTIGE_SOURCE_MODES.items()
+    }
     sql_by_table = {
         "prestige_levels": sql_queries.INSERT_PRESTIGE_LEVELS,
         "prestige_conditions": sql_queries.INSERT_PRESTIGE_CONDITIONS,
@@ -310,15 +319,16 @@ def sync_prestige(postgres_conn_id=POSTGRES_CONN_ID):
     postgres_hook = PostgresHook(postgres_conn_id)
     with closing(postgres_hook.get_conn()) as conn:
         with closing(conn.cursor()) as cursor:
-            for table_name, rows in row_groups.items():
-                if rows:
-                    execute_values(
-                        cursor,
-                        sql_by_table[table_name],
-                        rows,
-                        page_size=500,
-                    )
-                    print(f"Upserted {len(rows)} rows into {table_name}")
+            for game_mode, row_groups in rows_by_mode.items():
+                for table_name, rows in row_groups.items():
+                    if rows:
+                        execute_values(
+                            cursor,
+                            sql_by_table[table_name],
+                            rows,
+                            page_size=500,
+                        )
+                        print(f"[{game_mode}] Upserted {len(rows)} rows into {table_name}")
         conn.commit()
 
 
