@@ -22,22 +22,14 @@ with DAG(
         bash_command=r"""
             cutoff='{{ (dag_run.start_date - macros.timedelta(days=90)).isoformat() }}'
             tables='dag_run,task_instance,task_instance_history,xcom,job,log'
-            {% if var.value.get('airflow_db_clean_mode', 'dry-run') == 'archive' %}
-            mode='archive'
-            mode_flag='--yes'
-            {% else %}
-            mode='dry-run'
-            mode_flag='--dry-run'
-            {% endif %}
-
-            printf '[db clean] mode=%s retention_days=90 cutoff=%s\n' "$mode" "$cutoff"
+            printf '[db clean] mode=dry-run retention_days=90 cutoff=%s\n' "$cutoff"
             printf '[db clean] tables=%s\n' "$tables"
 
             exec airflow db clean \
                 --clean-before-timestamp "$cutoff" \
                 --tables "$tables" \
                 --batch-size 1000 \
-                "$mode_flag"
+                --dry-run
         """,
         execution_timeout=timedelta(minutes=45),
         skip_on_exit_code=None,
