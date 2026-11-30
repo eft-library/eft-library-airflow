@@ -10,7 +10,7 @@ from custom_module.dag_failure_alert import add_failure_watcher, send_dag_failur
 
 with DAG(
     dag_id="dags_airflow_db_clean",
-    schedule="5 4 * * 0",
+    schedule="5 4 1 * *",
     start_date=pendulum.datetime(2026, 11, 30, tz="Asia/Seoul"),
     catchup=False,
     max_active_runs=1,
@@ -20,9 +20,9 @@ with DAG(
     clean_metadata = BashOperator(
         task_id="clean_metadata",
         bash_command=r"""
-            cutoff='{{ (dag_run.start_date - macros.timedelta(days=90)).isoformat() }}'
+            cutoff='{{ (dag_run.start_date - macros.timedelta(days=30)).isoformat() }}'
             tables='dag_run,task_instance,task_instance_history,xcom,job,log'
-            printf '[db clean] mode=dry-run retention_days=90 cutoff=%s\n' "$cutoff"
+            printf '[db clean] mode=dry-run retention_days=30 cutoff=%s\n' "$cutoff"
             printf '[db clean] tables=%s\n' "$tables"
 
             exec airflow db clean \
