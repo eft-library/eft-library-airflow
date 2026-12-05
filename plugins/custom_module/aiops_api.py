@@ -248,7 +248,7 @@ def daily_dependency_date(logical_date, report_type, **context):
 
 
 
-def weekly_dependency_date(logical_date, **context):
+def weekly_dependency_date(_logical_date, /, **context):
     """Weekly run ending at 02:00 on a Monday month boundary; otherwise no wait."""
     import pendulum
 

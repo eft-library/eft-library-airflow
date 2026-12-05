@@ -6,8 +6,11 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 import hashlib
 import json
+import logging
 
 from custom_module.tarkov_json_api import get_json_data, get_price_season
+
+logger = logging.getLogger(__name__)
 
 
 def identifier(value):
@@ -20,14 +23,15 @@ def digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
-def positive(value, integer=False):
+def positive(value, integer=False, *, allow_zero=False):
     if isinstance(value, bool) or not isinstance(value, (int, float, Decimal)):
         raise ValueError('Invalid quantity')
     try:
         number = Decimal(str(value))
     except InvalidOperation:
         raise ValueError('Invalid quantity') from None
-    if not number.is_finite() or number <= 0 or (integer and number != number.to_integral_value()):
+    if (not number.is_finite() or number < 0 or (not allow_zero and number == 0)
+            or (integer and number != number.to_integral_value())):
         raise ValueError('Invalid quantity')
     return int(number) if integer else number
 
@@ -41,12 +45,12 @@ def unlocks(value):
     raise ValueError('Unsupported taskUnlock format')
 
 
-def quantities(rows, integer=False):
+def quantities(rows, integer=False, *, allow_zero=False):
     if not isinstance(rows, list) or not rows:
         raise ValueError('Missing cost/reward items')
     result = defaultdict(lambda: Decimal(0))
     for row in rows:
-        result[identifier(row['item'])] += positive(row['count'], integer)
+        result[identifier(row['item'])] += positive(row['count'], integer, allow_zero=allow_zero)
     return dict(sorted(result.items()))
 
 
@@ -85,17 +89,36 @@ def normalize_snapshot(items_data, barters, traders, game_mode, season_id=None):
             raise ValueError('Conflicting offers share a stable identity')
         offers[internal] = offer
 
+    skipped_purchases = 0
     for item in items.values():
         item_id = identifier(item['id'])
         purchases = item.get('buyFromTrader', [])
         if not isinstance(purchases, list):
             raise ValueError('Invalid buyFromTrader')
         for raw in purchases:
-            costs = {identifier(raw['currencyItem']): positive(raw['price'])}
-            add(raw, None, costs, {item_id: 1})
+            currency = identifier(raw['currencyItem'])
+            price = positive(raw['price'], allow_zero=True)
+            if price == 0:
+                skipped_purchases += 1
+                continue
+            add(raw, None, {currency: price}, {item_id: 1})
+    skipped_barters = []
     for raw in barters:
-        add(raw, 'barter:' + identifier(raw['id']), quantities(raw['requiredItems']),
-            quantities([raw['offeredItem']], integer=True))
+        barter_id = identifier(raw['id'])
+        costs = quantities(raw['requiredItems'], allow_zero=True)
+        rewards = quantities([raw['offeredItem']], integer=True)
+        if not any(costs.values()):
+            skipped_barters.append(barter_id)
+            continue
+        if 0 in costs.values():
+            raise ValueError(f'Barter {barter_id} has mixed zero and positive costs')
+        add(raw, 'barter:' + barter_id, costs, rewards)
+    if skipped_purchases:
+        logger.warning('Excluded %d purchases with zero price in %s',
+                       skipped_purchases, game_mode)
+    if skipped_barters:
+        logger.warning('Excluded %d barters with zero total cost in %s: %s',
+                       len(skipped_barters), game_mode, ', '.join(skipped_barters))
     if not offers or not any(o['type'] == 'purchase' for o in offers.values()):
         raise ValueError('Empty purchase snapshot')
     restocks = []

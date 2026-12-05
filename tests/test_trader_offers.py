@@ -51,9 +51,27 @@ class TraderOfferTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Conflicting'):
             self.snapshot()
 
+    def test_zero_cost_offers_excluded_without_dropping_valid_offers(self):
+        purchases = self.items['items']['i']['buyFromTrader']
+        purchases.append({**purchases[0], 'price': 0})
+        self.barters.append({
+            **self.barters[0], 'id': 'zero',
+            'requiredItems': [{'item': 'material', 'count': 0}],
+        })
+        with self.assertLogs('custom_module.trader_offers', level='WARNING') as logs:
+            offers = self.snapshot('pvp-season', 's')['offers']
+        self.assertEqual(len(offers), 2)
+        self.assertEqual(offers[0]['source'], 'barter:b')
+        self.assertIn('Excluded 1 purchases', logs.output[0])
+        self.assertIn('pvp-season: zero', logs.output[1])
+
+        self.barters[-1]['offeredItem'] = {'item': 'i', 'count': 0}
+        with self.assertRaisesRegex(ValueError, 'Invalid quantity'):
+            self.snapshot('pvp-season', 's')
+
     def test_invalid_snapshot_rejected(self):
         original = copy.deepcopy(self.items)
-        for field, value in [('price', 0), ('price', float('nan')), ('price', True),
+        for field, value in [('price', -1), ('price', float('nan')), ('price', True),
                              ('minTraderLevel', 0), ('taskUnlock', {'id': 'quest'})]:
             self.items = copy.deepcopy(original)
             self.items['items']['i']['buyFromTrader'][0][field] = value

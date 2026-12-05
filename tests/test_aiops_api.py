@@ -317,6 +317,7 @@ class StaggeredReportTests(unittest.TestCase):
         exec(compile(ast.Module(body=[node], type_ignores=[]), str(path), 'exec'), ns)
         sensor = ns['MonthlyWeeklyReportSensor']()
         ctx = {'dag_run': Mock(conf={}, run_type='scheduled'),
+               'logical_date': pendulum.parse('2026-10-31T18:00:00Z'),
                'data_interval_end': pendulum.parse('2026-12-01T03:00:00+09:00')}
         self.assertTrue(sensor.poke(ctx))
         self.assertEqual(sensor.calls, 0)
