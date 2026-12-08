@@ -80,7 +80,7 @@ with DAG(
         if not rows:
             return
 
-        sql = sql_queries.INITIAL_INSERT_MAPS
+        sql = sql_queries.INSERT_MAPS
 
         postgres_hook = PostgresHook(postgres_conn_id)
 

@@ -19,23 +19,7 @@ INSERT_MAPS = """
             ON CONFLICT (id) DO UPDATE
             SET
                 normalized_name = EXCLUDED.normalized_name,
-                name_en = EXCLUDED.name_en
-        """
-
-
-INITIAL_INSERT_MAPS = """
-            INSERT INTO maps (
-                id,
-                normalized_name,
-                name_en,
-                name_ko,
-                name_ja
-            )
-            VALUES %s
-            ON CONFLICT (id) DO UPDATE
-            SET
-                normalized_name = EXCLUDED.normalized_name,
                 name_en = EXCLUDED.name_en,
-                name_ko = EXCLUDED.name_ko,
-                name_ja = EXCLUDED.name_ja
+                name_ko = COALESCE(maps.name_ko, EXCLUDED.name_ko),
+                name_ja = COALESCE(maps.name_ja, EXCLUDED.name_ja)
         """
