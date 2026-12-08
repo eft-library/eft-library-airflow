@@ -27,8 +27,6 @@ default_args = {
 }
 
 en_path = "/opt/airflow/tmp/v3_initial_boss_en_list.json"
-ko_path = "/opt/airflow/tmp/v3_initial_boss_ko_list.json"
-ja_path = "/opt/airflow/tmp/v3_initial_boss_ja_list.json"
 spawn_path = "/opt/airflow/tmp/v3_initial_boss_spawn_list.json"
 
 with DAG(
@@ -43,17 +41,11 @@ with DAG(
 
     def fetch_boss():
         item_list_en = get_bosses("en")
-        item_list_ko = get_bosses("ko")
-        item_list_ja = get_bosses("ja")
 
         with open(en_path, "w") as f:
             json.dump(item_list_en, f)
-        with open(ko_path, "w") as f:
-            json.dump(item_list_ko, f)
-        with open(ja_path, "w") as f:
-            json.dump(item_list_ja, f)
 
-        return {"en": en_path, "ko": ko_path, "ja": ja_path}
+        return {"en": en_path}
 
     def fetch_spawn():
         spawn_data = get_boss_spawn_maps()
@@ -70,33 +62,20 @@ with DAG(
 
         with open(item_paths["en"], "r") as f:
             item_en_list = json.load(f)
-        with open(item_paths["ko"], "r") as f:
-            item_ko_list = json.load(f)
-        with open(item_paths["ja"], "r") as f:
-            item_ja_list = json.load(f)
 
         item_en_dict = {item["id"]: item for item in item_en_list}
-        item_ko_dict = {item["id"]: item for item in item_ko_list}
-        item_ja_dict = {item["id"]: item for item in item_ja_list}
-
-        item_ids = sorted(set(item_en_dict) & set(item_ko_dict) & set(item_ja_dict))
-
         boss_rows = []
         boss_item_rows = []
 
-        for item_id in item_ids:
+        for item_id in sorted(item_en_dict):
             item_en = item_en_dict[item_id]
-            item_ko = item_ko_dict[item_id]
-            item_ja = item_ja_dict[item_id]
-
-            boss_rows.append(v3_boss_process(item_en, item_ko, item_ja))
-
+            boss_rows.append(v3_boss_process(item_en))
             boss_item_rows.extend(v3_boss_item_process(item_en))
 
         if not boss_rows:
             return
 
-        boss_sql = sql_queries.INITIAL_BOSS_SQL
+        boss_sql = sql_queries.BOSS_SQL
 
         boss_item_sql = sql_queries.BOSS_ITEM_SQL
 
@@ -169,7 +148,7 @@ with DAG(
             conn.commit()
 
     def remove_json_files():
-        files = [en_path, ko_path, ja_path, spawn_path]
+        files = [en_path, spawn_path]
 
         for path in files:
             try:

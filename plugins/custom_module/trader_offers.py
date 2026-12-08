@@ -159,7 +159,7 @@ def persist_snapshots(cursor, season, snapshots, execute_values):
         for offer in snapshot['offers']:
             item_ids.update(offer['costs'])
             item_ids.update(offer['rewards'])
-    cursor.execute('SELECT id FROM items WHERE id = ANY(%s)', (sorted(item_ids),))
+    cursor.execute('SELECT id FROM item_definitions_effective WHERE id = ANY(%s)', (sorted(item_ids),))
     missing_items = item_ids - {row[0] for row in cursor.fetchall()}
     cursor.execute('SELECT id FROM traders WHERE id = ANY(%s)', (sorted(trader_ids),))
     missing_traders = trader_ids - {row[0] for row in cursor.fetchall()}

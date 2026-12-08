@@ -72,7 +72,7 @@ with DAG(
 
         api_boss_by_id = {}
         for boss in api_bosses:
-            boss_row = v3_boss_process(boss, None, None)
+            boss_row = v3_boss_process(boss)
             api_boss_by_id[boss_row[0]] = boss_row
 
         api_spawns = {}
@@ -125,16 +125,16 @@ with DAG(
 
         field_labels = {
             1: "영문 이름",
-            4: "이미지",
-            5: "정규화 이름",
-            6: "전체 체력",
-            7: "머리 체력",
-            8: "흉부 체력",
-            9: "복부 체력",
-            10: "왼팔 체력",
-            11: "오른팔 체력",
-            12: "왼쪽 다리 체력",
-            13: "오른쪽 다리 체력",
+            2: "이미지",
+            3: "정규화 이름",
+            4: "전체 체력",
+            5: "머리 체력",
+            6: "흉부 체력",
+            7: "복부 체력",
+            8: "왼팔 체력",
+            9: "오른팔 체력",
+            10: "왼쪽 다리 체력",
+            11: "오른쪽 다리 체력",
         }
         for boss_id in sorted(api_ids & db_ids):
             fields = [
@@ -253,7 +253,7 @@ with DAG(
         for item_id in item_ids:
             item_en = item_en_dict[item_id]
 
-            boss_rows.append(v3_boss_process(item_en, None, None))
+            boss_rows.append(v3_boss_process(item_en))
 
             boss_item_rows.extend(v3_boss_item_process(item_en))
 

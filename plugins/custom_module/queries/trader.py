@@ -24,7 +24,7 @@ SELECT_BARTER_REWARD_ITEMS = """
                     """
 
 
-SELECT_ITEMS = "select id, name_en from items"
+SELECT_ITEMS = "select id, name_en from item_definitions_effective"
 
 
 TRADER_SQL = """

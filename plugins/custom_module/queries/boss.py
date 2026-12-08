@@ -2,7 +2,7 @@
 
 
 SELECT_BOSSES = """
-                    select id, name_en, name_ko, name_ja, image, normalized_name,
+                    select id, name_en, image, normalized_name,
                            health_total, head_hp, thorax_hp, stomach_hp,
                            left_arm_hp, right_arm_hp, left_leg_hp, right_leg_hp
                     from bosses
@@ -17,7 +17,7 @@ SELECT_MAPS = "select id, name_en from maps"
 
 BOSS_SQL = """
             insert into bosses (
-                id, name_en, name_ko, name_ja, image, normalized_name,
+                id, name_en, image, normalized_name,
                 health_total, head_hp, thorax_hp, stomach_hp,
                 left_arm_hp, right_arm_hp, left_leg_hp, right_leg_hp
             )
@@ -67,29 +67,3 @@ TRUNCATE_BOSS_SPAWN = """
                         boss_spawn
                     restart identity cascade;
                     """
-
-
-INITIAL_BOSS_SQL = """
-            insert into bosses (
-                id, name_en, name_ko, name_ja, image, normalized_name,
-                health_total, head_hp, thorax_hp, stomach_hp,
-                left_arm_hp, right_arm_hp, left_leg_hp, right_leg_hp
-            )
-            values %s
-            ON CONFLICT (id) DO UPDATE
-            SET
-                name_en = EXCLUDED.name_en,
-                name_ko = EXCLUDED.name_ko,
-                name_ja = EXCLUDED.name_ja,
-                image = EXCLUDED.image,
-                normalized_name = EXCLUDED.normalized_name,
-                health_total = EXCLUDED.health_total,
-                head_hp = EXCLUDED.head_hp,
-                thorax_hp = EXCLUDED.thorax_hp,
-                stomach_hp = EXCLUDED.stomach_hp,
-                left_arm_hp = EXCLUDED.left_arm_hp,
-                right_arm_hp = EXCLUDED.right_arm_hp,
-                left_leg_hp = EXCLUDED.left_leg_hp,
-                right_leg_hp = EXCLUDED.right_leg_hp,
-                update_time = now()
-        """

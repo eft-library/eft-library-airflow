@@ -18,7 +18,7 @@ INSERT_ITEMS = """
         """
 
 
-SELECT_ITEMS = "select id, normalized_name from items where normalized_name is not null"
+SELECT_ITEMS = "select id, normalized_name from item_definitions_effective where normalized_name is not null"
 
 
 INITIAL_INSERT_ITEMS = """
@@ -29,8 +29,8 @@ INITIAL_INSERT_ITEMS = """
                     parent_category=excluded.parent_category,
                     category=excluded.category,
                     name_en=excluded.name_en,
-                    name_ko=excluded.name_ko,
-                    name_ja=excluded.name_ja,
+                    name_ko=COALESCE(NULLIF(excluded.name_ko, ''), items.name_ko),
+                    name_ja=COALESCE(NULLIF(excluded.name_ja, ''), items.name_ja),
                     normalized_name=excluded.normalized_name,
                     weight=excluded.weight,
                     width=excluded.width,

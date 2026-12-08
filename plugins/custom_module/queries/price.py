@@ -15,7 +15,7 @@ SELECT_ITEMS = """
                        i.parent_category,
                        i.width,
                        i.height
-                from items i
+                from item_definitions_effective i
                 where i.normalized_name is not null
                   and exists (
                       select 1

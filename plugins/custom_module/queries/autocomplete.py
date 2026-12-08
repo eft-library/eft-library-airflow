@@ -30,7 +30,7 @@ FROM (SELECT autocomplete_text_en,
                    '/boss/' || normalized_name AS url,
                    'BOSS'                      AS category,
                    sort_order
-            FROM bosses
+            FROM boss_definitions_effective
             WHERE is_boss = true
             UNION ALL
             SELECT 'Quests: ' || name_en               AS autocomplete_text_en,
@@ -58,7 +58,7 @@ FROM (SELECT autocomplete_text_en,
                    '/item/info/' || normalized_name AS url,
                    'ITEM'                           AS category,
                    0
-            FROM items) AS base) AS numbered
+            FROM item_definitions_effective) AS base) AS numbered
 where autocomplete_text_ja is not null
 and autocomplete_text_ko is not null
 ORDER BY rn

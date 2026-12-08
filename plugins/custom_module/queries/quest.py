@@ -61,7 +61,7 @@ SELECT_QUEST_FINISH_REWARD_CRAFT_UNLOCKS = """
                     """
 
 
-SELECT_ITEMS = "select id, name_en from items"
+SELECT_ITEMS = "select id, name_en from item_definitions_effective"
 
 
 SELECT_MAPS = "select id, name_en from maps"

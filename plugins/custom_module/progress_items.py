@@ -72,7 +72,7 @@ def persist_progress_items(cursor, groups, execute_values):
     if cursor.fetchone()[0] != ['id', 'progress_type']:
         raise ValueError('Apply the progress_item composite-primary-key migration first')
     ids = sorted({identity for values in groups.values() for identity in values})
-    cursor.execute('SELECT id FROM items WHERE id = ANY(%s)', (ids,))
+    cursor.execute('SELECT id FROM item_definitions_effective WHERE id = ANY(%s)', (ids,))
     missing = set(ids) - {row[0] for row in cursor.fetchall()}
     if missing:
         raise ValueError(f'Run dags_item first: checklist items missing from DB: {sorted(missing)}')

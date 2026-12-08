@@ -45,7 +45,7 @@ SELECT_ITEMS = """
                            name_ko,
                            name_ja,
                            image
-                    from items;
+                    from item_definitions_effective;
                     """
 
 
@@ -56,7 +56,7 @@ SELECT_BOSSES = """
                            name_ko,
                            name_ja,
                            image
-                    from bosses;
+                    from boss_definitions_effective;
                     """
 
 

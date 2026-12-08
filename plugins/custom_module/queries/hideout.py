@@ -69,7 +69,7 @@ SELECT_HIDEOUT_BONUS = """
                     """
 
 
-SELECT_ITEMS = "select id, name_en from items"
+SELECT_ITEMS = "select id, name_en from item_definitions_effective"
 
 
 SELECT_TRADERS = "select id, name_en from traders"

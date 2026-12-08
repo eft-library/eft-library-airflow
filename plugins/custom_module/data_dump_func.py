@@ -3,6 +3,7 @@ import pendulum
 
 DATA_DUMP_TABLES = [
     "bosses",
+    "boss_manual_details",
     "maps",
     "map_points",
     "main_contents",
@@ -87,7 +88,10 @@ DATA_DUMP_TABLES = [
     "user_kord_breach_preset",
     "user_kord_breach_preset_modifier",
     "traders",
+    "item_identities",
     "items",
+    "item_manual_definitions",
+    "item_manual_details",
     "ammo_efficiency",
     "price_seasons",
     "deployment_notice",
