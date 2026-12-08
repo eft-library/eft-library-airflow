@@ -83,7 +83,7 @@ DATA_DUMP_TABLES = [
     "task_manual_finish_reward_craft_unlocks",
     "task_manual_overrides",
     "task_manual_objective_overrides",
-    "quest_reward_customizations",
+    "task_manual_reward_customizations",
     "user_kord_breach_preset",
     "user_kord_breach_preset_modifier",
     "traders",
