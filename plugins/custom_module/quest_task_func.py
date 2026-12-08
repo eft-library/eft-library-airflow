@@ -4,7 +4,7 @@ from contextlib import closing
 import json
 
 from custom_module.queries import quest as sql
-from custom_module.tarkov_json_api import get_task_snapshot
+from custom_module.tarkov_json_api import _request_json, get_tasks
 
 
 def v3_quest_objectives_process(item_en, item_ko=None, item_ja=None):
@@ -250,6 +250,28 @@ def v3_quest_finish_reward_craft_unlocks_process(item_en):
 
     return list(row_map.values())
 
+
+
+def get_task_snapshot():
+    raw_tasks = get_tasks(None)
+    snapshot = {}
+    for lang in ("en", "ko", "ja"):
+        translations = _request_json(f"regular/tasks_{lang}")["data"]
+        snapshot[lang] = [
+            {
+                **task,
+                "name": translations.get(task.get("name")) or None,
+                "objectives": [
+                    {
+                        **objective,
+                        "description": translations.get(objective.get("description")) or None,
+                    }
+                    for objective in task.get("objectives", [])
+                ],
+            }
+            for task in raw_tasks
+        ]
+    return snapshot
 
 
 def fetch_quest_files(paths):
