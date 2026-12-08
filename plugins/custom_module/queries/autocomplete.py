@@ -39,9 +39,9 @@ FROM (SELECT autocomplete_text_en,
                    '/quest/detail/' || normalized_name AS url,
                    'QUEST'                             AS category,
                    sort_order
-            FROM quests
+            FROM task_definitions_effective
             WHERE is_use = true
-              AND sort_order IS NOT NULL
+              AND normalized_name IS NOT NULL
             UNION ALL
             SELECT 'Trader: ' || name_en        AS autocomplete_text_en,
                    '상인: ' || name_ko            AS autocomplete_text_ko,

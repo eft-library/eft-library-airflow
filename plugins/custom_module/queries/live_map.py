@@ -13,7 +13,7 @@ SELECT_MAPS = """
 
 SELECT_QUESTS = """
                 select q.normalized_name
-                from quests q
+                from task_definitions_effective q
                 where q.is_use is true
                   and q.normalized_name is not null
                   and exists (

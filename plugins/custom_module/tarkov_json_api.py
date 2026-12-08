@@ -372,15 +372,38 @@ def _reward_data(rewards, craft_ids):
     return rewards
 
 
-def get_tasks(lang="en"):
-    tasks_by_id = get_json_data("tasks", lang)["tasks"]
-    craft_ids = {
+def _task_craft_ids():
+    return {
         (craft.get("station"), craft.get("level"), product.get("item")): craft.get(
             "id"
         )
         for craft in get_json_data("crafts", None)
         for product in [craft.get("productItem") or {}]
     }
+
+
+def get_tasks(lang="en"):
+    tasks_by_id = get_json_data("tasks", lang)["tasks"]
+    return _convert_tasks(tasks_by_id, _task_craft_ids())
+
+
+def get_task_snapshot():
+    raw_tasks = _request_json("regular/tasks")["data"]["tasks"]
+    craft_ids = _task_craft_ids()
+    snapshot = {}
+    for lang in ("en", "ko", "ja"):
+        translations = _request_json(f"regular/tasks_{lang}")["data"]
+        tasks = _convert_tasks(_translate(raw_tasks, translations), craft_ids)
+        for task in tasks:
+            raw_task = raw_tasks[task["id"]]
+            task["name"] = translations.get(raw_task.get("name")) or None
+            for objective, raw in zip(task["objectives"], raw_task.get("objectives", [])):
+                objective["description"] = translations.get(raw.get("description")) or None
+        snapshot[lang] = tasks
+    return snapshot
+
+
+def _convert_tasks(tasks_by_id, craft_ids):
     tasks = []
     for raw_task in tasks_by_id.values():
         task = copy.deepcopy(raw_task)

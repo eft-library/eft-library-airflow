@@ -1,3 +1,12 @@
+"""Normalize and replace the automatic quest snapshot shared by both DAGs."""
+
+from contextlib import closing
+import json
+
+from custom_module.queries import quest as sql
+from custom_module.tarkov_json_api import get_task_snapshot
+
+
 def v3_quest_objectives_process(item_en, item_ko=None, item_ja=None):
     quest_id = item_en.get("id")
     objectives = item_en.get("objectives") or []
@@ -124,7 +133,6 @@ def v3_quest_process(item_en, item_ko, item_ja):
         kappa_required,
         min_player_level,
         wiki_url,
-        False,
     )
 
 
@@ -243,76 +251,83 @@ def v3_quest_finish_reward_craft_unlocks_process(item_en):
     return list(row_map.values())
 
 
-def _localized_customization_value(raw_value, localized_value):
-    if localized_value in (None, "") or localized_value == raw_value:
-        return None
-    return localized_value
+
+def fetch_quest_files(paths):
+    snapshot = get_task_snapshot()
+    for lang, path in paths.items():
+        with open(path, "w") as file:
+            json.dump(snapshot[lang], file)
+    return paths
 
 
-def v3_quest_reward_customizations_process(
-    item_raw, item_en=None, item_ko=None, item_ja=None
-):
-    """Build shared customization rows, item links, and quest reward links."""
-    item_en = item_en or {}
-    item_ko = item_ko or {}
-    item_ja = item_ja or {}
-    quest_id = item_raw.get("id")
-    customization_rows = []
-    customization_item_rows = []
-    reward_rows = []
-    reward_fields = {
-        "start": "startRewards",
-        "finish": "finishRewards",
-        "failure": "failureOutcome",
+def read_quest_files(paths):
+    snapshot = {}
+    for lang in ("en", "ko", "ja"):
+        with open(paths[lang]) as file:
+            snapshot[lang] = {task["id"]: task for task in json.load(file)}
+    return snapshot
+
+
+def build_quest_rows(snapshot):
+    if not snapshot["en"]:
+        raise ValueError("Empty quest snapshot")
+    rows_by_table = {
+        "task_definitions": (sql.QUEST_SQL, []),
+        "task_objectives": (sql.OBJECTIVE_SQL, []),
+        "task_objective_items": (sql.OBJECTIVE_ITEM_SQL, []),
+        "task_objective_required_keys": (sql.OBJECTIVE_REQUIRED_KEY_SQL, []),
+        "task_objective_maps": (sql.OBJECTIVE_MAP_SQL, []),
+        "task_relations": (sql.RELATION_SQL, []),
+        "task_finish_reward_skills": (sql.SKILL_REWARD_SQL, []),
+        "task_finish_reward_trader_standing": (sql.STANDING_REWARD_SQL, []),
+        "task_finish_reward_offer_unlock": (sql.OFFER_REWARD_SQL, []),
+        "task_finish_reward_items": (sql.FINISH_REWARD_ITEM_SQL, []),
+        "task_finish_reward_craft_unlocks": (sql.FINISH_REWARD_CRAFT_UNLOCK_SQL, []),
     }
-
-    for reward_type, reward_field in reward_fields.items():
-        raw_rewards = item_raw.get(reward_field) or {}
-        localized_by_language = {}
-        for lang, item in (("en", item_en), ("ko", item_ko), ("ja", item_ja)):
-            rewards = item.get(reward_field) or {}
-            localized_by_language[lang] = {
-                row.get("id"): row
-                for row in rewards.get("customization") or []
-                if row.get("id")
-            }
-
-        for sort_order, customization in enumerate(
-            raw_rewards.get("customization") or [], start=1
+    for task_id, en in snapshot["en"].items():
+        ko = snapshot["ko"].get(task_id)
+        ja = snapshot["ja"].get(task_id)
+        skills, standing, offers = v3_quest_finish_rewards_process(en, None, None)
+        rows_by_table["task_definitions"][1].append(v3_quest_process(en, ko, ja))
+        rows_by_table["task_objectives"][1].extend(v3_quest_objectives_process(en, ko, ja))
+        rows_by_table["task_objective_required_keys"][1].extend(
+            (task_id, *row) for row in v3_quest_objective_required_keys_process(en)
+        )
+        for table, children in (
+            ("task_objective_items", v3_quest_objective_items_process(en)),
+            ("task_objective_maps", v3_quest_objective_maps_process(en)),
         ):
-            customization_id = customization.get("id")
-            if not customization_id:
-                continue
-            name_key = customization.get("name")
-            type_name_key = customization.get("customizationTypeName")
-
-            def localized_value(lang, field, raw_value):
-                value = localized_by_language[lang].get(customization_id, {}).get(field)
-                return _localized_customization_value(raw_value, value)
-
-            customization_rows.append(
-                (
-                    customization_id,
-                    name_key,
-                    localized_value("en", "name", name_key),
-                    localized_value("ko", "name", name_key),
-                    localized_value("ja", "name", name_key),
-                    customization.get("imageLink"),
-                    customization.get("customizationType"),
-                    type_name_key,
-                    localized_value("en", "customizationTypeName", type_name_key),
-                    localized_value("ko", "customizationTypeName", type_name_key),
-                    localized_value("ja", "customizationTypeName", type_name_key),
-                )
+            rows_by_table[table][1].extend(
+                (task_id, *row, order) for order, row in enumerate(children, start=1)
             )
-            for item_sort_order, item_id in enumerate(
-                customization.get("items") or [], start=1
-            ):
-                customization_item_rows.append(
-                    (customization_id, item_id, item_sort_order)
-                )
-            reward_rows.append(
-                (quest_id, customization_id, reward_type, sort_order)
-            )
+        for table, rows in (
+            ("task_relations", v3_quest_relations_process(en)),
+            ("task_finish_reward_skills", skills),
+            ("task_finish_reward_trader_standing", standing),
+            ("task_finish_reward_offer_unlock", offers),
+            ("task_finish_reward_items", v3_quest_finish_reward_items_process(en)),
+            ("task_finish_reward_craft_unlocks", v3_quest_finish_reward_craft_unlocks_process(en)),
+        ):
+            rows_by_table[table][1].extend((*row, order) for order, row in enumerate(rows, start=1))
+    return rows_by_table
 
-    return customization_rows, customization_item_rows, reward_rows
+
+def replace_quest_snapshot(cursor, rows_by_table, execute_values):
+    # Serialize the two loaders. DELETE keeps the old snapshot visible until commit.
+    cursor.execute("LOCK TABLE task_definitions IN SHARE ROW EXCLUSIVE MODE")
+    for table in reversed(rows_by_table):
+        cursor.execute(f"DELETE FROM {table}")
+    for command, rows in rows_by_table.values():
+        if rows:
+            execute_values(cursor, command, rows, page_size=500)
+    cursor.execute(sql.INSERT_QUEST_RELATIONS)
+
+
+def load_quest_files(paths, postgres_conn_id):
+    from airflow.providers.postgres.hooks.postgres import PostgresHook
+    from psycopg2.extras import execute_values
+
+    rows_by_table = build_quest_rows(read_quest_files(paths))
+    with closing(PostgresHook(postgres_conn_id).get_conn()) as conn:
+        with conn, closing(conn.cursor()) as cursor:
+            replace_quest_snapshot(cursor, rows_by_table, execute_values)
