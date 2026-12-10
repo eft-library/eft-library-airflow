@@ -71,7 +71,6 @@ flowchart LR
 | 게임 정보 갱신       | `dags_item.py`, `dags_quest.py`, `dags_map.py` 등      | 아이템·퀘스트·지도·보스·은신처·상인 정보 갱신        |
 | 아이템 가격 갱신     | `dags_item_price.py`                                         | PVP·PVE·시즌 가격 저장 및 오래된 일반 가격 이력 정리 |
 | 지도 위치 정보 갱신  | `dags_live_map_point.py`, `dags_live_map_static_point.py` | 퀘스트 관련 위치와 고정 지점 정보 갱신               |
-| 프레스티지 정보 갱신 | `dags_prestige.py`                                           | 조건·보상 등 프레스티지 정보 갱신                    |
 | 검색 자동완성 갱신   | `dags_autocomplete.py`                                       | 검색에 사용하는 자동완성 데이터 갱신                 |
 | 화면용 JSON 생성     | `dags_*_static_json.py`                                      | 실시간 지도·시세·상인·총기 모딩 JSON 생성              |
 | DB 백업              | `dags_data_dump.py`                                             | 선택한 테이블을 압축된 PostgreSQL 아카이브로 백업             |
