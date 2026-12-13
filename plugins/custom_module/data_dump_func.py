@@ -2,6 +2,8 @@ import pendulum
 
 
 DATA_DUMP_TABLES = [
+    "achievements",
+    "achievement_manual",
     "bosses",
     "boss_manual_details",
     "maps",
