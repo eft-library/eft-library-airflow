@@ -1,3 +1,6 @@
+import logging
+from datetime import datetime, timedelta, timezone
+
 import pendulum
 
 
@@ -154,3 +157,27 @@ def remove_old_file_script():
     """
 
     return "find /opt/airflow/latest_data -type f -mtime +2 -delete"
+
+
+def remove_old_rustfs_backups():
+    """Delete PostgreSQL bucket objects older than 14 days."""
+    from airflow.providers.amazon.aws.hooks.s3 import S3Hook
+
+    bucket = "postgresql"
+    cutoff = datetime.now(timezone.utc) - timedelta(days=14)
+    hook = S3Hook(aws_conn_id="rustfs_storage")
+    paginator = hook.get_conn().get_paginator("list_objects_v2")
+    expired_keys = [
+        obj["Key"]
+        for page in paginator.paginate(Bucket=bucket)
+        for obj in page.get("Contents", [])
+        if obj["LastModified"] < cutoff
+    ]
+
+    if expired_keys:
+        hook.delete_objects(bucket=bucket, keys=expired_keys)
+
+    logging.getLogger(__name__).info(
+        "RustFS cleanup: deleted %d objects from %s older than %s",
+        len(expired_keys), bucket, cutoff.isoformat(),
+    )

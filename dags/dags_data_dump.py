@@ -1,10 +1,11 @@
 from airflow import DAG
 from custom_module.dag_failure_alert import add_failure_watcher, send_dag_failure_email
 from airflow.providers.standard.operators.bash import BashOperator
+from airflow.providers.standard.operators.python import PythonOperator
 from airflow.providers.amazon.aws.transfers.local_to_s3 import LocalFilesystemToS3Operator
 import datetime
 import pendulum
-from custom_module.data_dump_func import dump_script, remove_old_file_script
+from custom_module.data_dump_func import dump_script, remove_old_file_script, remove_old_rustfs_backups
 
 
 today = "{{ dag_run.start_date.astimezone(dag.timezone).strftime('%Y_%m_%d') }}"
@@ -17,6 +18,7 @@ with DAG(
     schedule="0 0 * * *",
     start_date=pendulum.datetime(2021, 1, 1, tz="Asia/Seoul"),
     catchup=False,
+    max_active_runs=1,
     dagrun_timeout=datetime.timedelta(minutes=60),
     tags=["postgresql", "data_dump"],
 ) as dag:
@@ -43,6 +45,15 @@ with DAG(
         bash_command=remove_old_file_script(),
     )
 
+    cleanup_rustfs = PythonOperator(
+        task_id="cleanup_rustfs",
+        python_callable=remove_old_rustfs_backups,
+        retries=2,
+        retry_delay=datetime.timedelta(minutes=1),
+        do_xcom_push=False,
+    )
+
     data_dump_task >> upload_to_rustfs >> success_task
+    upload_to_rustfs >> cleanup_rustfs
 
 add_failure_watcher(dag)
