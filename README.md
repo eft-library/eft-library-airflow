@@ -105,16 +105,7 @@ SQL은 `plugins/custom_module/queries/`에서 아이템·퀘스트·가격 등 �
 
 이 저장소는 운영 중인 Airflow에 DAG와 공통 모듈을 배치하는 구조입니다. 로컬에서 실행하려면 Airflow와 관련 provider 패키지, DB 연결, 파일 저장 경로를 별도로 준비해야 합니다.
 
-| 설정                                | 용도                                                   |
-| ----------------------------------- | ------------------------------------------------------ |
-| Airflow Connection `platform_db`    | 데이터 수집·조회 작업에서 사용하는 PostgreSQL 연결     |
-| Airflow Connection `smtp_gmail`     | 실패·서비스 이상·데이터 변경 알림에 사용하는 메일 연결 |
-| Airflow Connection `rustfs_storage` | 압축한 DB 백업을 RustFS의 `postgresql` 버킷에 업로드   |
-| `/opt/airflow/tmp`                  | 수집한 응답을 잠시 보관하는 경로                       |
-| `/opt/airflow/next-public`          | 화면용 JSON 출력 경로                                  |
-| `/opt/airflow/latest_data`          | DB 백업과 서비스 상태 확인 로그 저장 경로              |
-
-DB 백업은 별도로 `pg_dump` 명령을 사용하므로 [백업 모듈](plugins/custom_module/data_dump_func.py)의 접속 대상과 실행 계정의 PostgreSQL 인증 설정도 확인해야 합니다. 저장 경로에는 작업을 실행하는 계정의 쓰기 권한이 필요합니다.
+DB, 메일, 객체 저장소 연결 및 작업용 경로를 배포 환경에서 별도로 관리합니다. 실행 계정의 PostgreSQL 인증과 저장 경로 쓰기 권한을 확인합니다.
 
 ## 운영할 때 알아두면 좋은 내용
 
@@ -156,7 +147,7 @@ DB 백업은 별도로 `pg_dump` 명령을 사용하므로 [백업 모듈](plugi
 
 `pg_dump --format=custom`이 압축된 아카이브를 생성하면, `rustfs_storage` 연결로 `postgresql` 버킷의 루트에 `YYYY_MM_DD_backup.dump` 이름으로 업로드합니다. 날짜는 DAG 실행 시작 시각(Asia/Seoul)을 기준으로 하며, 같은 날짜의 재업로드는 기존 객체를 덮어씁니다. 업로드는 실패 시 최대 2회 재시도하고, 성공한 뒤에만 저장 폴더에서 `find -mtime +2` 조건에 해당하는 오래된 파일을 삭제합니다. 업로드가 성공하면 `cleanup_rustfs` 작업도 실행하여 `postgresql` 버킷에서 최종 수정 시각 기준 14일을 초과한 객체를 삭제합니다.
 
-실행 환경에 `apache-airflow-providers-amazon`이 필요합니다. `rustfs_storage`는 Amazon Web Services 유형으로 만들고 Login/Password에 RustFS Access Key/Secret Key를 설정합니다. Extra에는 `endpoint_url`을 `http://172.30.1.100:9000`으로 지정하고, 필요하면 `region_name`과 `config_kwargs.s3.addressing_style`을 각각 `us-east-1`, `path`로 설정합니다. 해당 키에는 비공개 `postgresql` 버킷의 객체 조회 및 업로드 권한과 정리를 위한 `s3:ListBucket`, `s3:DeleteObject` 권한이 필요합니다. 덤프 작업과 업로드 작업을 실행하는 워커는 같은 `/opt/airflow/latest_data` 경로를 공유해야 합니다.
+실행 환경에 객체 저장소 provider가 필요합니다. 저장소 접속과 인증 설정은 별도로 관리하며 백업과 정리에 필요한 권한 및 작업자 간 공유 경로를 확인합니다.
 
 아카이브 목록은 `pg_restore --list YYYY_MM_DD_backup.dump`로 확인할 수 있습니다. 새 DB에 스키마를 구축한 뒤 `pg_restore --data-only --single-transaction -d 복원대상DB YYYY_MM_DD_backup.dump`로 데이터를 복원할 수 있습니다.
 
@@ -178,7 +169,7 @@ Airflow UI에서는 해당 실행의 실패한 Task 로그부터 확인하면 �
 ## AIOps 정기 로그 수집
 
 `dags_aiops_collect`는 **5분마다** `POST /v1/collect`에 `{}`를 보내 로그를 수집합니다.
-Connection `aiops`와 Variable `AIOPS_API_TOKEN`을 공유하며 보고서 요청이나 Worker는 호출하지 않습니다.
+보고서 요청과 동일한 AIOps 연결을 사용하며 보고서 요청이나 Worker는 호출하지 않습니다.
 `max_active_runs=1`, `catchup=False`로 실행합니다. 최종 실패 시 기존 메일 알림을 사용합니다.
 `collect` 태스크 로그에 응답의 `status`, 서비스별 `coverage`, `database_registration`을 남깁니다.
 HTTP 200의 `status=partial`은 경고로 표시하고 수집 태스크는 성공 처리합니다.
@@ -207,18 +198,7 @@ HTTP 409는 수집 태스크에서 30초 후 최대 1회, 보고서 접수에서
 `check_status → submit_report → run_until_completed` 순서로 실행하며,
 접수한 `job_id`가 `COMPLETED`일 때만 성공합니다. 기존 DAG와 같은 실패 메일을 사용합니다.
 
-Airflow UI에서 다음 Connection을 먼저 생성합니다.
-
-| 항목 | 값 |
-| --- | --- |
-| Connection ID | `aiops` |
-| Connection Type | `HTTP` |
-| Extra | `{"base_url":"http://172.30.1.100:9023","worker_timeout":900}` |
-
-Airflow Variable `AIOPS_API_TOKEN`에 운영 AIOps의 토큰 값을 저장합니다.
-실행 시 Variable에서 읽어 모든 요청의 `X-AIOps-Key` 헤더로 보냅니다. Connection Password는 사용하지 않습니다.
-주소는 Extra의 `base_url`을 사용하며, 생략하면 위 주소를 사용합니다.
-키는 코드·Git·실행 설정 JSON에 넣지 않습니다. 추가 HTTP provider 없이 기존 `requests`로 호출합니다.
+일일 보고서 DAG의 AIOps 연결 및 인증 설정은 배포 환경에서 별도로 관리합니다. 기존 HTTP 요청 방식으로 호출합니다.
 DAG 배포 전 Airflow 태스크 실행 컨테이너에서 해당 주소의 `/v1/status`에 인증된 요청이 가능한지 확인합니다.
 
 수동 실행 시 `{"date":"2026-10-27"}`처럼 날짜를 지정할 수 있습니다.
@@ -294,7 +274,7 @@ Sensor의 `execution_timeout`(20분)을 함께 조정합니다. Sensor는 최대
 이 경우에도 해당 기간 마지막 날의 정기 일일 심화 조사 성공을 기다립니다.
 월간 대상의 다음 달 1일이 월요일이면 그날의 정기 주간 보고서 완료도 기다립니다.
 이 조건은 수동 실행을 누른 요일과 무관합니다. 과거 정기 실행이 없으면 대기 후 실패합니다.
-Connection `aiops`와 Variable `AIOPS_API_TOKEN`은 일일 DAG와 공유합니다.
+일일 DAG와 동일한 AIOps 연결을 사용합니다.
 
 로컬 검증 명령은 다음과 같습니다.
 
