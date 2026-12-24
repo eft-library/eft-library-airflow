@@ -117,6 +117,32 @@ DATA_DUMP_TABLES = [
     "live_map_chat_blocks",
     "live_map_chat_restrictions",
     "live_map_chat_invite_preferences",
+    # 회원이 저장한 무기 조립
+    "user_weapon_builds",
+    "user_weapon_build_nodes",
+    "user_weapon_build_publications",
+    "user_weapon_build_votes",
+    "user_weapon_build_comments",
+    # 직접 입력해서 다시 수집할 수 없는 자료
+    "live_map_manual_static_points",
+    "community_posts_hot_issue",
+    "customizations",
+    "customization_items",
+    "prestige_levels",
+    "prestige_conditions",
+    "prestige_condition_items",
+    "prestige_condition_maps",
+    "prestige_condition_statuses",
+    "prestige_reward_items",
+    "prestige_reward_skills",
+    "prestige_reward_customizations",
+    "prestige_transfer_settings",
+    "prestige_transfer_filter_values",
+    "kord_breach_modifier",
+    "kord_breach_modifier_conflict",
+    "kord_breach_rewards",
+    "kord_breach_reward_conditions",
+    "kord_breach_reward_snapshots",
 ]
 
 

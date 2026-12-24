@@ -5,11 +5,17 @@ import math
 from datetime import datetime, timezone
 from urllib.request import Request, urlopen
 
+from custom_module.reference_api_cache import scheduled_reference_request
+
 
 API_BASE_URL = "https://json.tarkov.dev"
 
 
 def _request_json(path):
+    return scheduled_reference_request(path, _fetch_json)
+
+
+def _fetch_json(path):
     request = Request(
         f"{API_BASE_URL}/{path.lstrip('/')}",
         headers={"Accept": "application/json", "User-Agent": "eft-library-airflow"},

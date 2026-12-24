@@ -150,6 +150,22 @@ def fetch_snapshots():
     return season, snapshots
 
 
+def sync_offer_children(cursor, execute_values, table, columns, offer_ids, desired_rows):
+    """Only replace children of offers whose stored contents differ."""
+    cursor.execute(f'SELECT {columns} FROM {table} WHERE offer_id = ANY(%s)', (offer_ids,))
+    current = set(cursor.fetchall())
+    desired = set(desired_rows)
+    changed_ids = sorted({row[0] for row in current.symmetric_difference(desired)})
+    logger.info('Trader %s: changed offers=%d/%d', table, len(changed_ids), len(offer_ids))
+    if not changed_ids:
+        return
+    cursor.execute(f'DELETE FROM {table} WHERE offer_id = ANY(%s)', (changed_ids,))
+    changed = set(changed_ids)
+    rows = [row for row in desired_rows if row[0] in changed]
+    if rows:
+        execute_values(cursor, f'INSERT INTO {table} ({columns}) VALUES %s', rows, page_size=500)
+
+
 def persist_snapshots(cursor, season, snapshots, execute_values):
     from custom_module.queries import trader_offers as sql
 
@@ -173,14 +189,13 @@ def persist_snapshots(cursor, season, snapshots, execute_values):
                  o['limit'], o['raw_limit'], o['unlimited'], i) for i, o in enumerate(offers)]
         execute_values(cursor, sql.UPSERT_OFFERS, rows, page_size=500)
         ids = [o['id'] for o in offers]
-        for table in ('trader_offer_costs', 'trader_offer_rewards', 'trader_offer_task_unlocks'):
-            cursor.execute(f'DELETE FROM {table} WHERE offer_id = ANY(%s)', (ids,))
         for key, table in [('costs', 'trader_offer_costs'), ('rewards', 'trader_offer_rewards')]:
             children = [(o['id'], item, count, i) for o in offers for i, (item, count) in enumerate(o[key].items())]
-            execute_values(cursor, f'INSERT INTO {table} (offer_id, item_id, quantity, sort_order) VALUES %s', children, page_size=500)
+            sync_offer_children(cursor, execute_values, table,
+                                'offer_id, item_id, quantity, sort_order', ids, children)
         tasks = [(o['id'], task) for o in offers for task in o['tasks']]
-        if tasks:
-            execute_values(cursor, 'INSERT INTO trader_offer_task_unlocks (offer_id, quest_id) VALUES %s', tasks, page_size=500)
+        sync_offer_children(cursor, execute_values, 'trader_offer_task_unlocks',
+                            'offer_id, quest_id', ids, tasks)
         cursor.execute(sql.DEACTIVATE_MISSING, (mode, season_id, ids))
         execute_values(cursor, sql.UPSERT_RESTOCKS, snapshot['restocks'], page_size=100)
 

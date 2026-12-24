@@ -4,6 +4,7 @@ import sys
 import unittest
 from unittest.mock import MagicMock, patch
 from contextlib import closing
+from collections import defaultdict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'plugins'))
 from custom_module import tarkov_json_api as api
@@ -97,6 +98,26 @@ class PriceSeasonTests(unittest.TestCase):
             with self.assertRaises((RuntimeError, ValueError)):
                 fn()
             ns["open"].assert_not_called()
+
+    def test_price_history_reads_server_cursor_and_keeps_all_rows(self):
+        conn = MagicMock()
+        cursor = conn.cursor.return_value
+        cursor.__iter__.return_value = iter([
+            ('item', 'pvp', None, 10, 'first'),
+            ('item', 'pvp', None, 20, 'second'),
+            ('item', 'pvp-season', 's1', 30, 'third'),
+        ])
+        ns = {'defaultdict': defaultdict, 'closing': closing}
+        load = dag_function('dags/dags_price_static_json.py', '_load_price_histories', ns)
+        result, count = load(conn, ['', 's1'], ['item'])
+        conn.cursor.assert_called_once_with(name='price_static_history')
+        self.assertEqual(cursor.itersize, 5000)
+        self.assertEqual(cursor.execute.call_args.args[1], (['', 's1'], ['item']))
+        self.assertEqual(count, 3)
+        self.assertEqual([row['price'] for row in result['item']['pvp']], [10, 20])
+        self.assertEqual(result['item']['pvp-season'][0]['season_id'], 's1')
+        self.assertEqual(result['item']['pve'], [])
+        cursor.close.assert_called_once()
 
     def test_static_modes_and_selected_season(self):
         ns = {}

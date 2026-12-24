@@ -21,7 +21,7 @@ SELECT_ITEMS = """
                       select 1
                       from item_prices ip
                       where ip.item_id = i.id
-                        and (ip.season_id is null or ip.season_id = (select id from price_seasons where is_current))
+                        and ip.season_key = ANY(%s)
                   )
                 order by i.name_en, i.normalized_name;
                 """
@@ -38,7 +38,8 @@ SELECT_ITEM_PRICES = """
                        has_flea,
                        update_time
                 from item_prices
-                where season_id is null or season_id = (select id from price_seasons where is_current)
+                where season_key = ANY(%s)
+                  and item_id = ANY(%s)
                 order by item_id, game_mode;
                 """
 
@@ -54,8 +55,9 @@ SELECT_ITEM_PRICE_HISTORY = """
                   on ip.item_id = iph.item_id
                  and ip.game_mode = iph.game_mode
                  and ip.season_key = iph.season_key
-                where iph.season_id is null or iph.season_id = (select id from price_seasons where is_current)
-                order by iph.item_id, iph.game_mode, iph.price_time;
+                where iph.season_key = ANY(%s)
+                  and iph.item_id = ANY(%s)
+                order by iph.item_id, iph.game_mode, iph.season_key, iph.price_time;
                 """
 
 
@@ -73,6 +75,7 @@ SELECT_ITEM_TRADER_PRICES = """
                        t.image as trader_image
                 from item_trader_prices itp
                          left join traders t on itp.trader_id = t.id
-                where itp.season_id is null or itp.season_id = (select id from price_seasons where is_current)
+                where itp.season_key = ANY(%s)
+                  and itp.item_id = ANY(%s)
                 order by itp.item_id, itp.game_mode, itp.price desc;
                 """

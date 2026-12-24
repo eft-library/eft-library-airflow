@@ -82,15 +82,6 @@ def _serialize_price(row):
     }
 
 
-def _serialize_history(row):
-    return {
-        "game_mode": row["game_mode"],
-        "season_id": row["season_id"],
-        "price": row["price"],
-        "price_time": row["price_time"],
-    }
-
-
 def _serialize_trader_price(row):
     return {
         "id": row["id"],
@@ -163,8 +154,27 @@ def _rank_payload(rank_rows, categories=None, selected_season_id=None):
     return result
 
 
+def _load_price_histories(conn, season_keys, item_ids):
+    histories = defaultdict(lambda: {"pvp": [], "pve": [], "pvp-season": []})
+    count = 0
+    # A server-side cursor avoids buffering the entire history result in the driver.
+    with closing(conn.cursor(name="price_static_history")) as cursor:
+        cursor.itersize = 5000
+        cursor.execute(sql_queries.SELECT_ITEM_PRICE_HISTORY, (season_keys, item_ids))
+        for item_id, game_mode, season_id, price, price_time in cursor:
+            histories[item_id].setdefault(game_mode, []).append({
+                "game_mode": game_mode,
+                "season_id": season_id,
+                "price": price,
+                "price_time": price_time,
+            })
+            count += 1
+    return histories, count
+
+
 def _load_price_data(postgres_conn_id):
     print("[price-static] load price data from database")
+    started_at = time.monotonic()
     postgres_hook = PostgresHook(postgres_conn_id)
 
     with closing(postgres_hook.get_conn()) as conn:
@@ -173,30 +183,24 @@ def _load_price_data(postgres_conn_id):
             cursor.execute(sql_queries.SELECT_PRICE_SEASONS)
             current = cursor.fetchone()
             selected_season_id = current[0] if current else None
-            cursor.execute(
-                sql_queries.SELECT_ITEMS
-            )
+            season_keys = ["", selected_season_id] if selected_season_id else [""]
+            cursor.execute(sql_queries.SELECT_ITEMS, (season_keys,))
             items = _dict_rows(cursor)
+            item_ids = [item["id"] for item in items]
 
-            cursor.execute(
-                sql_queries.SELECT_ITEM_PRICES
-            )
+            cursor.execute(sql_queries.SELECT_ITEM_PRICES, (season_keys, item_ids))
             prices = _dict_rows(cursor)
 
-            cursor.execute(
-                sql_queries.SELECT_ITEM_PRICE_HISTORY
-            )
-            histories = _dict_rows(cursor)
-
-            cursor.execute(
-                sql_queries.SELECT_ITEM_TRADER_PRICES
-            )
+            cursor.execute(sql_queries.SELECT_ITEM_TRADER_PRICES, (season_keys, item_ids))
             trader_prices = _dict_rows(cursor)
+
+        histories, history_count = _load_price_histories(conn, season_keys, item_ids)
 
     print(
         "[price-static] loaded: "
         f"items={len(items)}, prices={len(prices)}, "
-        f"histories={len(histories)}, trader_prices={len(trader_prices)}"
+        f"histories={history_count}, trader_prices={len(trader_prices)}, "
+        f"elapsed={time.monotonic() - started_at:.2f}s"
     )
     return items, prices, histories, trader_prices, selected_season_id
 
@@ -205,19 +209,13 @@ def generate_price_static_json(postgres_conn_id):
     started_at = time.monotonic()
     root = OUTPUT_DIR / "static" / "price" / "v3"
     generated_at = pendulum.now("UTC").to_iso8601_string()
-    items, prices, histories, trader_prices, selected_season_id = _load_price_data(postgres_conn_id)
+    items, prices, histories_by_item, trader_prices, selected_season_id = _load_price_data(postgres_conn_id)
 
     prices_by_item = defaultdict(dict)
-    histories_by_item = defaultdict(lambda: {"pvp": [], "pve": [], "pvp-season": []})
     trader_prices_by_item = defaultdict(lambda: {"pvp": [], "pve": [], "pvp-season": []})
 
     for price in prices:
         prices_by_item[price["item_id"]][price["game_mode"]] = _serialize_price(price)
-
-    for history in histories:
-        histories_by_item[history["item_id"]].setdefault(
-            history["game_mode"], []
-        ).append(_serialize_history(history))
 
     for trader_price in trader_prices:
         trader_prices_by_item[trader_price["item_id"]].setdefault(

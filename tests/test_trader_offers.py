@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'plugins'))
-from custom_module.trader_offers import normalize_snapshot, persist_snapshots, fetch_snapshots
+from custom_module.trader_offers import normalize_snapshot, persist_snapshots, fetch_snapshots, sync_offer_children
 
 
 class TraderOfferTests(unittest.TestCase):
@@ -93,7 +93,7 @@ class TraderOfferTests(unittest.TestCase):
 
     def test_scoped_deactivation_and_children_replacement(self):
         cursor = MagicMock()
-        cursor.fetchall.side_effect = [[('i',), ('rub',), ('material',)], [('t',)]]
+        cursor.fetchall.side_effect = [[('i',), ('rub',), ('material',)], [('t',)], [], [], []]
         bulk = MagicMock()
         persist_snapshots(cursor, self.season, [self.snapshot()], bulk)
         calls = cursor.execute.call_args_list
@@ -102,6 +102,26 @@ class TraderOfferTests(unittest.TestCase):
         deactivation = next(c for c in calls if 'is_use=false' in c.args[0])
         self.assertIn('season_id IS NOT DISTINCT FROM', deactivation.args[0])
         self.assertEqual(deactivation.args[1][:2], ('pvp', None))
+
+
+    def test_unchanged_children_are_not_written(self):
+        cursor = MagicMock()
+        rows = [('a', 'item', 1, 0), ('b', 'item', 2, 0)]
+        cursor.fetchall.return_value = rows
+        bulk = MagicMock()
+        sync_offer_children(cursor, bulk, 'trader_offer_costs',
+                            'offer_id, item_id, quantity, sort_order', ['a', 'b'], rows)
+        self.assertEqual(cursor.execute.call_count, 1)
+        bulk.assert_not_called()
+
+    def test_children_only_replace_changed_offers_and_remove_old_unlocks(self):
+        cursor = MagicMock()
+        cursor.fetchall.return_value = [('a', 'old'), ('b', 'same'), ('c', 'removed')]
+        bulk = MagicMock()
+        sync_offer_children(cursor, bulk, 'trader_offer_task_unlocks',
+                            'offer_id, quest_id', ['a', 'b', 'c'], [('a', 'new'), ('b', 'same')])
+        self.assertEqual(cursor.execute.call_args.args[1], (['a', 'c'],))
+        self.assertEqual(bulk.call_args.args[2], [('a', 'new')])
 
     def test_rollover_rejected(self):
         with patch('custom_module.trader_offers.get_price_season', side_effect=[self.season, {**self.season, 'id': 'next'}]), patch('custom_module.trader_offers.get_json_data', side_effect=[self.items, self.barters, self.traders] * 3):
