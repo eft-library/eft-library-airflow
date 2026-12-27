@@ -9,6 +9,7 @@ from collections import defaultdict
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'plugins'))
 from custom_module import tarkov_json_api as api
 from custom_module.item_price_task_func import (
+    validate_season_flea_prices,
     v3_item_price_row, v3_item_trader_price_rows, v3_item_price_history_rows,
 )
 
@@ -66,6 +67,7 @@ class PriceSeasonTests(unittest.TestCase):
         cursor = conn.cursor.return_value
         bulk = MagicMock()
         ns = {'PostgresHook': hook, 'closing': closing, 'execute_values': bulk,
+              'validate_season_flea_prices': validate_season_flea_prices,
               '_load_item_lists': lambda: ([self.item], [self.item], {'season': self.season, 'items': [self.item]}),
               '_fetch_trader_name_map': lambda cursor: {'Trader': 't'},
               'v3_item_price_row': v3_item_price_row,
@@ -84,6 +86,32 @@ class PriceSeasonTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             fn('test')
         self.assertIs(conn.__exit__.call_args.args[0], RuntimeError)
+
+    def test_matching_flea_price_is_held_across_runs_without_losing_trader_prices(self):
+        cursor = MagicMock()
+        item = {**self.item, 'lastLowPrice': 200}
+        cursor.fetchall.return_value = [('item', 200)]
+        for _ in range(2):
+            held, = validate_season_flea_prices(cursor, 'new', [item])
+            self.assertEqual(v3_item_price_row(held, 'pvp-season', {'Trader': 't'}, 'new'),
+                             ('item', 'pvp-season', 'new', 100, 't', None, 1, False))
+            self.assertEqual(v3_item_price_history_rows(held, 'pvp-season', 'new'), [])
+            self.assertEqual(v3_item_trader_price_rows(held, 'pvp-season', {'Trader': 't'}, 'new'),
+                             v3_item_trader_price_rows(item, 'pvp-season', {'Trader': 't'}, 'new'))
+        self.assertEqual(item['lastLowPrice'], 200)
+        self.assertEqual(len(item['historicalPrices']), 1)
+
+    def test_only_unverified_matching_items_are_held(self):
+        cursor = MagicMock()
+        cursor.fetchall.return_value = [('item', 200), ('changed', 100)]
+        items = [{**self.item, 'id': key, 'lastLowPrice': 200}
+                 for key in ('item', 'changed', 'new')]
+        held, changed, new = validate_season_flea_prices(cursor, 'new', items)
+        self.assertIsNone(held['lastLowPrice'])
+        self.assertEqual(changed, items[1])
+        self.assertEqual(new, items[2])
+        cursor.fetchall.return_value = []
+        self.assertEqual(validate_season_flea_prices(cursor, 'new', items), items)
 
     def test_fetch_failure_and_season_rollover_do_not_write_files(self):
         for seasons, items in [([self.season], RuntimeError("API failed")),

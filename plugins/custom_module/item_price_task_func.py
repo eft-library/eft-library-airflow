@@ -1,7 +1,33 @@
 from datetime import datetime, timezone
 
+from custom_module.queries import item_price as sql_queries
+
 
 FLEA_MARKET_VENDOR_NAME = "Flea Market"
+
+
+def validate_season_flea_prices(cursor, season_id, items):
+    """Hold matching flea prices until this item has a distinct price in the new season."""
+    cursor.execute(sql_queries.SELECT_UNVERIFIED_FLEA_PRICES, (season_id, season_id))
+    previous_prices = dict(cursor.fetchall())
+    validated = []
+    held = 0
+    for item in items:
+        price = item.get("lastLowPrice")
+        if price is not None and previous_prices.get(item["id"]) == price:
+            item = {
+                **item,
+                "lastLowPrice": None,
+                "historicalPrices": [],
+                "sellFor": [
+                    offer for offer in item["sellFor"]
+                    if offer["vendor"]["name"] != FLEA_MARKET_VENDOR_NAME
+                ],
+            }
+            held += 1
+        validated.append(item)
+    print(f"[item_price] season={season_id} held_flea_prices={held}")
+    return validated
 
 
 def v3_item_price_row(item_en, game_mode, trader_name_map, season_id=None):

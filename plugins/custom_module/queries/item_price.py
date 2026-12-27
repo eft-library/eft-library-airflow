@@ -64,6 +64,28 @@ HISTORY_SQL = """
 LOCK_PRICE_SEASONS = "LOCK TABLE price_seasons IN EXCLUSIVE MODE"
 
 
+SELECT_UNVERIFIED_FLEA_PRICES = """
+    WITH previous_season AS (
+        SELECT p.season_id
+        FROM item_prices p
+        JOIN price_seasons s ON s.id = p.season_id
+        WHERE p.game_mode = 'pvp-season' AND p.season_id <> %s
+        GROUP BY p.season_id, s.is_current
+        ORDER BY s.is_current DESC, max(p.update_time) DESC NULLS LAST, p.season_id
+        LIMIT 1
+    )
+    SELECT p.item_id, p.flea_market_price
+    FROM item_prices p
+    JOIN previous_season s ON s.season_id = p.season_id
+    WHERE p.game_mode = 'pvp-season' AND p.flea_market_price IS NOT NULL
+      AND NOT EXISTS (
+          SELECT 1 FROM item_price_history h
+          WHERE h.item_id = p.item_id AND h.game_mode = 'pvp-season'
+            AND h.season_key = %s AND h.price <> p.flea_market_price
+      )
+"""
+
+
 UPDATE_PRICE_SEASONS = "UPDATE price_seasons SET is_current = false WHERE is_current"
 
 

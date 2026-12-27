@@ -18,6 +18,7 @@ from psycopg2.extras import execute_values
 from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator
 from custom_module.tarkov_json_api import get_item_prices, get_price_season
 from custom_module.item_price_task_func import (
+    validate_season_flea_prices,
     v3_item_price_row,
     v3_item_trader_price_rows,
     v3_item_price_history_rows,
@@ -117,10 +118,13 @@ with DAG(
                         "traders table is empty. Run dags_trader first."
                     )
 
+                season = seasonal["season"]
+                cursor.execute(sql_queries.LOCK_PRICE_SEASONS)
+                season_items = validate_season_flea_prices(cursor, season["id"], seasonal["items"])
                 for game_mode, season_id, item_list in (
                     ("pvp", None, pvp_en_list),
                     ("pve", None, pve_en_list),
-                    ("pvp-season", seasonal["season"]["id"], seasonal["items"]),
+                    ("pvp-season", season["id"], season_items),
                 ):
                     for item_en in item_list:
                         history_rows.extend(v3_item_price_history_rows(item_en, game_mode, season_id))
@@ -136,8 +140,6 @@ with DAG(
                             )
                         )
 
-                season = seasonal["season"]
-                cursor.execute(sql_queries.LOCK_PRICE_SEASONS)
                 cursor.execute(sql_queries.UPDATE_PRICE_SEASONS)
                 cursor.execute(
                     sql_queries.INSERT_PRICE_SEASONS,
