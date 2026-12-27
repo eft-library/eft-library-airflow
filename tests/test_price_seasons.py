@@ -54,6 +54,16 @@ class PriceSeasonTests(unittest.TestCase):
             with patch.object(api, 'get_json_data', return_value=data), self.assertRaises(ValueError):
                 api.get_price_season()
 
+    def test_untar_control_start_uses_december_26_in_seoul(self):
+        data = {'id': '6ae4930d8814ccf1cd045e5b', 'name': 'UNTAR CONTROL',
+                'start': 1791204695000, 'end': 1814346000000}
+        with patch.object(api, 'get_json_data', return_value=data):
+            season = api.get_price_season()
+            self.assertEqual(season['starts_at'], '2026-12-25T15:00:00+00:00')
+            self.assertEqual(season['ends_at'], '2027-06-30T09:00:00+00:00')
+            data['id'] = 'another-season'
+            self.assertNotEqual(api.get_price_season()['starts_at'], season['starts_at'])
+
     def test_invalid_items_rejected(self):
         for data in [{}, {'items': {}}, {'items': {'x': {}}},
                      {'items': {'x': {'id': 'x', 'lastLowPrice': 'bad'}}},

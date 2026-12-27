@@ -540,6 +540,12 @@ def validate_price_items(data):
                 raise ValueError("Invalid item price")
 
 
+# UNTAR CONTROL's upstream start predates the season. Both collectors use this date.
+PRICE_SEASON_START_OVERRIDES = {
+    "6ae4930d8814ccf1cd045e5b": datetime.fromisoformat("2026-12-26T00:00:00+09:00"),
+}
+
+
 def get_price_season():
     data = get_json_data("season", "en", "pvp-season")
     if not isinstance(data, dict) or not isinstance(data.get("id"), str) or not data["id"].strip():
@@ -553,6 +559,9 @@ def get_price_season():
             result[target] = datetime.fromtimestamp(value / 1000, timezone.utc).isoformat()
         else:
             raise ValueError(f"Invalid season {source} timestamp")
+    start_override = PRICE_SEASON_START_OVERRIDES.get(result["id"])
+    if start_override is not None:
+        result["starts_at"] = start_override.astimezone(timezone.utc).isoformat()
     if result["starts_at"] and result["ends_at"] and result["ends_at"] <= result["starts_at"]:
         raise ValueError("Season end must be after start")
     return result
