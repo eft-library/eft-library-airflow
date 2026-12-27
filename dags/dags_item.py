@@ -13,7 +13,7 @@ from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOpe
 from airflow.sdk import get_current_context
 from airflow.providers.postgres.hooks.postgres import PostgresHook
 from contextlib import closing
-from psycopg2.extras import execute_values
+from custom_module.postgres_bulk import execute_values
 from airflow.task.trigger_rule import TriggerRule
 
 from custom_module.item_snapshot import get_item_snapshot

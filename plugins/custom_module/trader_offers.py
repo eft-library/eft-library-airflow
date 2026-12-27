@@ -202,7 +202,7 @@ def persist_snapshots(cursor, season, snapshots, execute_values):
 
 def collect_trader_offers(postgres_conn_id='platform_db'):
     from airflow.providers.postgres.hooks.postgres import PostgresHook
-    from psycopg2.extras import execute_values
+    from custom_module.postgres_bulk import execute_values
 
     season, snapshots = fetch_snapshots()
     with closing(PostgresHook(postgres_conn_id).get_conn()) as conn:

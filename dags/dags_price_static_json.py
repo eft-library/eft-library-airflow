@@ -178,8 +178,8 @@ def _load_price_data(postgres_conn_id):
     postgres_hook = PostgresHook(postgres_conn_id)
 
     with closing(postgres_hook.get_conn()) as conn:
-        conn.set_session(isolation_level="REPEATABLE READ", readonly=True)
         with closing(conn.cursor()) as cursor:
+            cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
             cursor.execute(sql_queries.SELECT_PRICE_SEASONS)
             current = cursor.fetchone()
             selected_season_id = current[0] if current else None

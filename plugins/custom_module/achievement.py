@@ -107,7 +107,7 @@ def persist_achievement_rows(cursor, rows, execute_values):
 
 def collect_achievements(postgres_conn_id, **context):
     from airflow.providers.postgres.hooks.postgres import PostgresHook
-    from psycopg2.extras import execute_values
+    from custom_module.postgres_bulk import execute_values
 
     rows = fetch_achievement_rows()
     current_ids = sorted(row[0] for row in rows)

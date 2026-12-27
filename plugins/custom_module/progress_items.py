@@ -86,7 +86,7 @@ def persist_progress_items(cursor, groups, execute_values):
 
 def upsert_progress_items(data, postgres_conn_id='platform_db'):
     from airflow.providers.postgres.hooks.postgres import PostgresHook
-    from psycopg2.extras import execute_values
+    from custom_module.postgres_bulk import execute_values
 
     groups = normalize_progress_items(data)
     with closing(PostgresHook(postgres_conn_id).get_conn()) as connection:

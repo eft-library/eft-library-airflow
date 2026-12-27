@@ -12,7 +12,7 @@ from airflow.providers.standard.operators.python import PythonOperator
 from airflow.providers.postgres.hooks.postgres import PostgresHook
 from airflow.sdk import get_current_context
 from airflow.task.trigger_rule import TriggerRule
-from psycopg2.extras import execute_values
+from custom_module.postgres_bulk import execute_values
 
 
 from airflow.providers.standard.operators.trigger_dagrun import TriggerDagRunOperator

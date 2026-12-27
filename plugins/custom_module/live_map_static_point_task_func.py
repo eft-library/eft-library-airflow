@@ -1,7 +1,6 @@
 import hashlib
+import json
 import re
-
-from psycopg2.extras import Json
 
 from custom_module.live_map_point_task_func import match_floor
 
@@ -40,7 +39,7 @@ def boss_spawn_category(boss_id):
 
 
 def build_metadata(source_type, raw, **values):
-    return Json(
+    return json.dumps(
         {
             "source": "tarkov.dev",
             "source_type": source_type,
@@ -425,7 +424,7 @@ def build_boss_spawn_metadata_updates(
                     "matched_location": None,
                 }
             )
-            updates.append((point["id"], Json(metadata)))
+            updates.append((point["id"], json.dumps(metadata)))
             continue
 
         named_candidates = [
@@ -477,6 +476,6 @@ def build_boss_spawn_metadata_updates(
                 },
             }
         )
-        updates.append((point["id"], Json(metadata)))
+        updates.append((point["id"], json.dumps(metadata)))
 
     return updates

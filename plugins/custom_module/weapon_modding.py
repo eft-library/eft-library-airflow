@@ -136,7 +136,8 @@ def build_modding_rows(data, translations=None):
 
 def sync_modding_rows(cursor, rows):
     """Caller owns transaction. Replace complete relationships; preserve master timestamps."""
-    from psycopg2.extras import Json, execute_values
+    import json
+    from custom_module.postgres_bulk import execute_values
 
     # DELETE is transactional and does not cascade TRUNCATE into unrelated tables.
     for table in (
@@ -152,7 +153,7 @@ def sync_modding_rows(cursor, rows):
             continue
         columns = COLUMNS[table].split(',')
         json_columns = {'zoom_levels', 'attributes'}
-        values = [tuple(Json(v) if col in json_columns and v is not None else v
+        values = [tuple(json.dumps(v) if col in json_columns and v is not None else v
                         for col, v in zip(columns, row)) for row in values]
         suffix = ''
         if table in MASTERS:
